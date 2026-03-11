@@ -1,0 +1,81 @@
+name: Instagram 自動投稿
+
+on:
+  # ======================================================
+  # 毎日 JST 9:00 (UTC 0:00) に自動実行
+  # cron 書式: 分 時 日 月 曜日（UTC基準）
+  # ======================================================
+  schedule:
+    - cron: "0 0 * * *"
+
+  # 手動実行（GitHub Actions 画面から即時投稿したい場合）
+  workflow_dispatch:
+    inputs:
+      image_url:
+        description: "投稿する画像URL（省略時は posts.json を使用）"
+        required: false
+        default: ""
+      caption:
+        description: "キャプション（省略時は posts.json を使用）"
+        required: false
+        default: ""
+
+jobs:
+  post:
+    name: Instagram に投稿
+    runs-on: ubuntu-latest
+
+    steps:
+      # ------------------------------------------------
+      # 1. リポジトリをチェックアウト
+      # ------------------------------------------------
+      - name: コードをチェックアウト
+        uses: actions/checkout@v4
+
+      # ------------------------------------------------
+      # 2. Python のセットアップ（軽量・高速）
+      # ------------------------------------------------
+      - name: Python 3.11 をセットアップ
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      # ------------------------------------------------
+      # 3. 依存ライブラリのインストール
+      # ------------------------------------------------
+      - name: 依存ライブラリをインストール
+        run: pip install -r requirements.txt
+
+      # ------------------------------------------------
+      # 4. 認証確認
+      # ------------------------------------------------
+      - name: Instagram API 接続テスト
+        env:
+          INSTAGRAM_ACCOUNT_ID: ${{ secrets.INSTAGRAM_ACCOUNT_ID }}
+          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+        run: python post_scheduled.py --auth-check
+
+      # ------------------------------------------------
+      # 5a. 手動実行で URL が指定されている場合
+      # ------------------------------------------------
+      - name: 指定URLで投稿（手動実行）
+        if: ${{ github.event_name == 'workflow_dispatch' && inputs.image_url != '' }}
+        env:
+          INSTAGRAM_ACCOUNT_ID: ${{ secrets.INSTAGRAM_ACCOUNT_ID }}
+          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+        run: |
+          python post_scheduled.py \
+            --url "${{ inputs.image_url }}" \
+            --caption "${{ inputs.caption }}"
+
+      # ------------------------------------------------
+      # 5b. それ以外（スケジュール実行 or URL未指定）
+      #     posts.json を使って投稿
+      # ------------------------------------------------
+      - name: posts.json から投稿（スケジュール実行）
+        if: ${{ github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.image_url == '') }}
+        env:
+          INSTAGRAM_ACCOUNT_ID: ${{ secrets.INSTAGRAM_ACCOUNT_ID }}
+          INSTAGRAM_ACCESS_TOKEN: ${{ secrets.INSTAGRAM_ACCESS_TOKEN }}
+        run: python post_scheduled.py --file posts.json

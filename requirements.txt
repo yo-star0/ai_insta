@@ -1,0 +1,11 @@
+# Instagram 自動投稿ツール - 依存ライブラリ
+# インストール: pip install -r requirements.txt
+
+# HTTP リクエスト（Instagram Graph API 呼び出し）
+requests==2.32.3
+
+# .env ファイルから環境変数を読み込む
+python-dotenv==1.0.1
+
+# 画像処理・GUI プレビュー表示（Pillow）
+Pillow==10.4.0
